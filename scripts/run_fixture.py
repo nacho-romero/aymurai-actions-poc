@@ -70,15 +70,18 @@ def main():
     for paragraph in paragraphs:
         add_address_labels(paragraph)
     policies = {
-        label["attrs"]["aymurai_label"]: {
-            "anonymize": label["attrs"]["aymurai_label"] != "ACT",
-            "disambiguation": "fuzzy",
-        }
+        label["attrs"]["aymurai_label"]: {"anonymize": True, "disambiguation": "fuzzy"}
         for paragraph in paragraphs for label in paragraph["labels"]
     }
     annotations = post_json(
         "anonymizer/disambiguate", {"paragraphs": paragraphs, "label_policies": policies}
     )
+    # This version's PDF exporter redacts ACT spans even with anonymize=false.
+    # The policy for this pilot preserves case references by omitting those spans.
+    for paragraph in annotations["data"]:
+        paragraph["labels"] = [
+            label for label in paragraph["labels"] if label["attrs"]["aymurai_label"] != "ACT"
+        ]
     result = request(
         "anonymizer/anonymize-document", "--form", upload,
         "--form-string", f"annotations={json.dumps(annotations)}",
