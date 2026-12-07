@@ -34,9 +34,18 @@ jobs:
         run: |
           docker run -d --name aymurai -e TORCH_DEVICE=cpu --cpus=4 --memory=4g \
             --shm-size=2g -p 127.0.0.1:8899:8899 "$IMAGE"
-          curl --fail --silent --show-error --retry 60 --retry-delay 3 \
-            --retry-connrefused --retry-max-time 180 --max-time 10 \
-            http://127.0.0.1:8899/api/server/healthcheck
+          for attempt in {1..60}; do
+            if curl --fail --silent --max-time 5 http://127.0.0.1:8899/api/server/healthcheck; then
+              exit 0
+            fi
+            if [[ "$(docker inspect --format '{{.State.Running}}' aymurai)" != true ]]; then
+              echo "::error::El contenedor salió durante el arranque."
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "::error::La API no respondió durante el plazo de arranque."
+          exit 1
       - name: Detectar, redactar y verificar
         run: |
           python3 -m venv "$RUNNER_TEMP/aymurai-check"
@@ -48,6 +57,7 @@ jobs:
         if: always()
         run: |
           if docker container inspect aymurai >/dev/null 2>&1; then
+            docker inspect --format '{{json .State}}' aymurai
             docker logs --tail 100 aymurai
             docker rm -f aymurai
           fi
