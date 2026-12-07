@@ -1,0 +1,40 @@
+{
+  "entities": [
+    {
+      "type": "PERSONA",
+      "value": "Ana Caso Ficticio",
+      "marker": "[PERSONA 1]",
+      "count": 2
+    },
+    {
+      "type": "DNI",
+      "value": "00.000.001",
+      "marker": "[DNI 1]",
+      "count": 1
+    },
+    {
+      "type": "DOMICILIO",
+      "value": "Pasaje Inventado 742",
+      "marker": "[DOMICILIO 1]",
+      "count": 1
+    },
+    {
+      "type": "CORREO",
+      "value": "ana.caso@example.invalid",
+      "marker": "[CORREO 1]",
+      "count": 1
+    },
+    {
+      "type": "TELEFONO",
+      "value": "+54 11 0000-0101",
+      "marker": "[TELEFONO 1]",
+      "count": 1
+    }
+  ],
+  "preserve": [
+    "Expediente sintético SJ-001/2026",
+    "Se ordena notificar conforme al artículo 34 inciso 5 del CPCCN.",
+    "Se mantiene el plazo procesal de cinco días."
+  ],
+  "hidden_probe": "MARCADOR-PRIVADO-FICTICIO-007"
+}

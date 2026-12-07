@@ -1,0 +1,60 @@
+name: AymurAI con un PDF ficticio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/aymurai/api@sha256:7dd88d36f571f0964559116008374ca1e3f065f77bbe8da87b9ceafd1eba6d02
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Medir disco y descargar la imagen verificada
+        run: |
+          docker_root=$(docker info --format '{{.DockerRootDir}}')
+          df -h "$docker_root"
+          available=$(df -Pk "$docker_root" | awk 'NR == 2 { print $4 }')
+          if (( available < 12582912 )); then
+            echo "::error::Se requieren 12 GiB libres en el runner antes del pull."
+            exit 1
+          fi
+          docker pull "$IMAGE"
+          docker image inspect --format 'Size={{.Size}} bytes' "$IMAGE"
+          df -h "$docker_root"
+      - name: Iniciar el servicio y comprobar su API
+        run: |
+          docker run -d --name aymurai -e TORCH_DEVICE=cpu --cpus=4 --memory=4g \
+            --shm-size=2g -p 127.0.0.1:8899:8899 "$IMAGE"
+          curl --fail --silent --show-error --retry 60 --retry-delay 3 \
+            --retry-connrefused --retry-max-time 180 --max-time 10 \
+            http://127.0.0.1:8899/api/server/healthcheck
+      - name: Detectar, redactar y verificar
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aymurai-check"
+          source "$RUNNER_TEMP/aymurai-check/bin/activate"
+          python -m pip install --no-cache-dir pymupdf==1.27.2.3 pypdf==6.8.0
+          python scripts/run_fixture.py
+          python scripts/verify_fixture.py results/aymurai.pdf
+      - name: Registrar diagnóstico del contenedor
+        if: always()
+        run: |
+          if docker container inspect aymurai >/dev/null 2>&1; then
+            docker logs --tail 100 aymurai
+            docker rm -f aymurai
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado-pdf-ficticio
+          path: results/aymurai.pdf
+          if-no-files-found: ignore
+          retention-days: 7
