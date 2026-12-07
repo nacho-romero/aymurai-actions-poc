@@ -13,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures" / "resolucion_ficticia.pdf"
 BASE_URL = "http://127.0.0.1:8899/api"
 ADDRESS = re.compile(r"\bDomicilio:[ \t]*(?P<value>[^\r\n:;]*?\b\d{1,6})(?=\s*(?:$|[.;]|\bCorreo:))", re.IGNORECASE | re.MULTILINE)
+CASE_REFERENCE = re.compile(
+    r"\bExpediente(?:\s+sintético)?[ :]+(?P<value>(?:[A-Z]+-)?\d+/\d{4})\b",
+    re.IGNORECASE,
+)
 
 
 def request(endpoint, *options):
@@ -76,12 +80,21 @@ def main():
     annotations = post_json(
         "anonymizer/disambiguate", {"paragraphs": paragraphs, "label_policies": policies}
     )
-    # This version's PDF exporter redacts ACT spans even with anonymize=false.
-    # The policy for this pilot preserves case references by omitting those spans.
+    # Protect the identifier by its source span. The export can display an
+    # effective subclass such as ACT even when the underlying label differs.
+    preserved = 0
     for paragraph in annotations["data"]:
+        references = [match.span("value") for match in CASE_REFERENCE.finditer(paragraph["document"])]
+        before = len(paragraph["labels"])
         paragraph["labels"] = [
-            label for label in paragraph["labels"] if label["attrs"]["aymurai_label"] != "ACT"
+            label for label in paragraph["labels"]
+            if not any(
+                label["start_char"] < end and start < label["end_char"]
+                for start, end in references
+            )
         ]
+        preserved += before - len(paragraph["labels"])
+    print(f"Etiquetas excluidas por coincidir con una referencia de expediente: {preserved}")
     result = request(
         "anonymizer/anonymize-document", "--form", upload,
         "--form-string", f"annotations={json.dumps(annotations)}",
